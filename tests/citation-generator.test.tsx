@@ -1,0 +1,65 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import CitationGenerator from "../src/components/citation-generator";
+
+describe("CitationGenerator", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("submits text to the API and renders the output", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        output:
+          "【註解類型】\n中文書籍\n\n【註解】\n吳庚，行政法之理論與實用，頁234-236，自版，2005年修訂9版。\n\n【參考資料資訊】\n- 作者：吳庚\n\n【缺漏欄位】\n無",
+        provider: "openai",
+        model: "gpt-5.4-mini",
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CitationGenerator />);
+    await user.type(screen.getByLabelText("書目資訊輸入"), "吳庚 p234-236");
+    await user.click(screen.getByRole("button", { name: "產生引註" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/citations",
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    expect(await screen.findByText(/吳庚，行政法之理論與實用/)).toBeVisible();
+  });
+
+  it("shows URL detection and copies only the citation block", async () => {
+    const user = userEvent.setup();
+    const clipboardWrite = vi.fn();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          output:
+            "【註解類型】\n中文網路文章\n\n【註解】\n網站名稱，https://example.com（最後瀏覽日：2026年6月1日）。\n\n【參考資料資訊】\n- 網址：https://example.com\n\n【缺漏欄位】\n無",
+        })
+      )
+    );
+
+    render(<CitationGenerator />);
+    await user.type(screen.getByLabelText("書目資訊輸入"), "https://example.com");
+    expect(screen.getByText("偵測到 1 個網址")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "產生引註" }));
+    await screen.findByText(/網站名稱/);
+    await user.click(screen.getByRole("button", { name: "複製註解" }));
+
+    expect(clipboardWrite).toHaveBeenCalledWith(
+      "網站名稱，https://example.com（最後瀏覽日：2026年6月1日）。"
+    );
+  });
+});

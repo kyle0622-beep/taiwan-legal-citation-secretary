@@ -1,0 +1,26 @@
+name: New citation type
+description: Request support for an additional legal citation source type.
+title: "[New type]: "
+labels: ["citation-rule", "enhancement"]
+body:
+  - type: input
+    id: source-type
+    attributes:
+      label: Source type
+      placeholder: e.g. EU directive, Japanese court decision, archival material
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Public examples
+      description: Provide public, non-confidential examples.
+    validations:
+      required: true
+  - type: textarea
+    id: convention
+    attributes:
+      label: Formatting convention
+      description: Explain the desired citation order and punctuation.
+    validations:
+      required: true

@@ -1,0 +1,29 @@
+name: Citation rule bug
+description: Report an incorrect citation rule or output format.
+title: "[Rule bug]: "
+labels: ["citation-rule", "bug"]
+body:
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: Provide a minimal non-confidential input example.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Rule source or explanation
+      description: Link or explain the convention without posting private materials.

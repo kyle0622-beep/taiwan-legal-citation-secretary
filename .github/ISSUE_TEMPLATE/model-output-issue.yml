@@ -1,0 +1,27 @@
+name: Model output issue
+description: Report a case where the model ignored rules or hallucinated fields.
+title: "[Output issue]: "
+labels: ["model-output", "bug"]
+body:
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: Remove private or copyrighted material before posting.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+    validations:
+      required: true
+  - type: checkboxes
+    id: issue-type
+    attributes:
+      label: Issue type
+      options:
+        - label: The model invented missing information
+        - label: The model used the wrong citation type
+        - label: The model used the wrong punctuation or order
+        - label: The model ignored page numbers
