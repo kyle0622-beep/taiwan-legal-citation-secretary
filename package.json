@@ -1,18 +1,18 @@
 {
   "name": "taiwan-legal-citation-secretary",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "A self-hostable Taiwan legal thesis citation secretary for transparent, reviewable legal citation workflows.",
   "license": "MIT",
   "author": "",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-github-username/taiwan-legal-citation-secretary.git"
+    "url": "https://github.com/kyle0622-beep/taiwan-legal-citation-secretary.git"
   },
   "bugs": {
-    "url": "https://github.com/your-github-username/taiwan-legal-citation-secretary/issues"
+    "url": "https://github.com/kyle0622-beep/taiwan-legal-citation-secretary/issues"
   },
-  "homepage": "https://github.com/your-github-username/taiwan-legal-citation-secretary#readme",
+  "homepage": "https://github.com/kyle0622-beep/taiwan-legal-citation-secretary#readme",
   "keywords": [
     "taiwan-law",
     "legal-citation",

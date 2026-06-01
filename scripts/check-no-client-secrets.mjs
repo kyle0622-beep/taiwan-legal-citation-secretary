@@ -5,8 +5,17 @@ const root = process.cwd();
 const ignored = new Set(["node_modules", ".next", ".git", "coverage"]);
 const secretPatterns = [
   /sk-[A-Za-z0-9_-]{20,}/,
+  /sk-ant-api\d{2}-[A-Za-z0-9_-]{20,}/,
+  /gh[pousr]_[A-Za-z0-9_]{36,}/,
+  /github_pat_[A-Za-z0-9_]{20,}/,
+  /vercel_[A-Za-z0-9]{20,}/i,
+  /npm_[A-Za-z0-9]{20,}/,
+  /AIza[0-9A-Za-z_-]{35}/,
+  /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
+  /-----BEGIN (?:RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/,
   /OPENAI_API_KEY\s*=\s*[^,\s"']+/,
   /ANTHROPIC_API_KEY\s*=\s*[^,\s"']+/,
+  /(?:OPENAI|ANTHROPIC|GITHUB|GH|VERCEL|NPM|FIREBASE|SUPABASE|JWT|PRIVATE|SECRET)[A-Z0-9_]*(?:KEY|TOKEN|SECRET|JWT)\s*=\s*["']?[A-Za-z0-9_\-./+=:]{16,}/i,
 ];
 const allowedFiles = new Set([".env.example", "README.md", "SECURITY.md"]);
 

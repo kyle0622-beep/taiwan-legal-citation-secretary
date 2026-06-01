@@ -24,9 +24,7 @@ export function buildUserPrompt(input: CitationRequestInput): CitationPrompt {
   if (hasImages) {
     lines.push(`【附加圖片】共 ${input.images.length} 張`);
     input.images.forEach((image, index) => {
-      lines.push(
-        `  ${index + 1}. ${image.name || "未命名圖片"} (${image.mediaType})`
-      );
+      lines.push(`  ${index + 1}. attachment-${index + 1} (${image.mediaType})`);
     });
     lines.push("");
   }

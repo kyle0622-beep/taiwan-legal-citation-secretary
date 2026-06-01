@@ -62,4 +62,40 @@ describe("CitationGenerator", () => {
       "網站名稱，https://example.com（最後瀏覽日：2026年6月1日）。"
     );
   });
+
+  it("submits generic attachment names instead of local file names", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        output: "ok",
+        provider: "openai",
+        model: "gpt-5.4-mini",
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CitationGenerator />);
+
+    const input = document.querySelector(
+      'input[type="file"]'
+    ) as HTMLInputElement;
+    const file = new File(["hello"], "client-case-file.png", {
+      type: "image/png",
+    });
+
+    await user.upload(input, file);
+    expect(await screen.findByText("client-case-file.png")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "產生引註" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    if (!init) throw new Error("fetch init missing");
+    const body = JSON.parse(String(init.body)) as {
+      images: Array<{ name: string }>;
+    };
+
+    expect(body.images[0]?.name).toBe("attachment-1.png");
+    expect(JSON.stringify(body)).not.toContain("client-case-file.png");
+  });
 });

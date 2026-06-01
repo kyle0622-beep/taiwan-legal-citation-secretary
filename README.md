@@ -51,8 +51,17 @@ ANTHROPIC_API_KEY=...
 | `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Anthropic Messages API model |
 | `ENABLE_WEB_SEARCH` | `false` | Enables hosted web search for detected URLs |
 | `MAX_OUTPUT_TOKENS` | `1500` | Output budget for provider calls |
+| `CITATION_API_TOKEN` | empty | Optional bearer token for direct API callers. Use platform/app authentication for public browser deployments. |
+| `CITATION_RATE_LIMIT_MAX` | `60` | Requests allowed per client key in each in-memory rate-limit window. Set `0` to disable. |
+| `CITATION_RATE_LIMIT_WINDOW_MS` | `60000` | In-memory rate-limit window length. |
 
 API keys are used only in the server-side API route. They are not exposed to the browser bundle.
+
+## Public deployment safety
+
+Before exposing this app beyond your own machine, put authentication in front of the browser UI and keep provider API keys server-side only. The API route includes a per-instance rate limiter and an optional `CITATION_API_TOKEN` for direct machine clients, but public demos should still use deployment-layer protection such as Vercel/Cloudflare limits, body size caps, retention controls, and access control.
+
+Do not submit unpublished thesis drafts, client or party information, case files, national ID numbers, or confidential legal documents. User text and image attachments are sent to the server and then forwarded to the configured LLM provider. Uploaded file names are normalized before provider prompts are built.
 
 ## Citation rules
 
@@ -72,7 +81,7 @@ npm run check:secrets
 npm run ci
 ```
 
-The API route limits request size, number of image attachments, and supported image media types. Images are accepted as PNG, JPEG, or WEBP.
+The API route limits request size, text length, number of image attachments, image base64 size, and supported image media types. Images are accepted as PNG, JPEG, or WEBP. CI runs the local secret check and a full Gitleaks scan on pull requests and pushes to `main`.
 
 ## OSS maintenance use case
 

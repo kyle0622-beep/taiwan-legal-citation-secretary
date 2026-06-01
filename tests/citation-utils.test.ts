@@ -71,4 +71,26 @@ describe("citation utilities", () => {
       }).ok
     ).toBe(false);
   });
+
+  it("normalizes image names before provider prompts are built", () => {
+    const validation = validateCitationRequest({
+      text: "",
+      images: [
+        {
+          base64: "Zm9v",
+          mediaType: "image/png",
+          name: "client-case-file.png",
+        },
+      ],
+    });
+
+    expect(validation.ok).toBe(true);
+    if (!validation.ok) return;
+
+    expect(validation.value.images[0]?.name).toBe("attachment-1.png");
+
+    const prompt = buildUserPrompt(validation.value);
+    expect(prompt.userPrompt).toContain("attachment-1 (image/png)");
+    expect(prompt.userPrompt).not.toContain("client-case-file.png");
+  });
 });

@@ -30,6 +30,16 @@ type CitationResponse = {
   webSearchEnabled?: boolean;
 };
 
+function getAttachmentExtension(mediaType: string): string {
+  if (mediaType === "image/png") return "png";
+  if (mediaType === "image/webp") return "webp";
+  return "jpg";
+}
+
+function getSafeAttachmentName(index: number, mediaType: string): string {
+  return `attachment-${index + 1}.${getAttachmentExtension(mediaType)}`;
+}
+
 function readImageFile(file: File): Promise<ImageAttachment | null> {
   if (!file.type.startsWith("image/")) {
     return Promise.resolve(null);
@@ -98,10 +108,10 @@ export default function CitationGenerator() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           text: composer,
-          images: images.map(({ base64, mediaType, name }) => ({
+          images: images.map(({ base64, mediaType }, index) => ({
             base64,
             mediaType,
-            name,
+            name: getSafeAttachmentName(index, mediaType),
           })),
         }),
       });
@@ -174,6 +184,9 @@ export default function CitationGenerator() {
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-8 text-stone-700 md:text-lg">
               Taiwan Legal Citation Secretary for law thesis footnotes.
+            </p>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-oxblood">
+              請勿輸入未公開論文草稿、當事人資料、個案卷證、身分證字號或機密法律文件；內容與圖片會送至伺服器及設定的 LLM provider。
             </p>
           </header>
 
