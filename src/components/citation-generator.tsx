@@ -16,6 +16,11 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import { extractCitationOnly } from "@/lib/citation/output";
 import { detectUrls } from "@/lib/citation/urls";
+import {
+  MAX_IMAGE_BYTES,
+  MAX_IMAGES,
+  MAX_TOTAL_IMAGE_BASE64_CHARS,
+} from "@/lib/citation/validation";
 import type { CitationImageInput } from "@/lib/citation/types";
 
 type ImageAttachment = CitationImageInput & {
@@ -34,7 +39,23 @@ type CitationResponse = {
 type ProviderName = "openai" | "anthropic";
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_CLIENT_IMAGE_BYTES = 1_125_000;
+const ALLOWED_IMAGE_TYPES_LABEL = "PNG, JPEG, or WEBP";
+const MAX_CLIENT_IMAGE_BYTES = MAX_IMAGE_BYTES;
+const MAX_CLIENT_TOTAL_IMAGE_BYTES = Math.floor(
+  (MAX_TOTAL_IMAGE_BASE64_CHARS * 3) / 4
+);
+
+function formatBytes(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function getEstimatedBase64Chars(file: File): number {
+  return Math.ceil(file.size / 3) * 4;
+}
+
+function getImageBase64Chars(images: ImageAttachment[]): number {
+  return images.reduce((total, image) => total + image.base64.length, 0);
+}
 
 function getAttachmentExtension(mediaType: string): string {
   if (mediaType === "image/png") return "png";
@@ -80,14 +101,72 @@ export default function CitationGenerator() {
   const [copied, setCopied] = useState(false);
   const [meta, setMeta] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const imagesRef = useRef<ImageAttachment[]>([]);
   const detectedUrls = detectUrls(composer);
 
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
   async function addImageFiles(fileList: FileList | File[]) {
-    const next = await Promise.all(Array.from(fileList).map(readImageFile));
-    setImages((current) => [
-      ...current,
-      ...next.filter((image): image is ImageAttachment => Boolean(image)),
-    ]);
+    const currentImages = imagesRef.current;
+    const acceptedFiles: File[] = [];
+    const validationMessages: string[] = [];
+    let nextImageCount = currentImages.length;
+    let nextBase64Chars = getImageBase64Chars(currentImages);
+
+    for (const file of Array.from(fileList)) {
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        validationMessages.push(
+          `Only ${ALLOWED_IMAGE_TYPES_LABEL} images are supported.`
+        );
+        continue;
+      }
+
+      if (file.size > MAX_CLIENT_IMAGE_BYTES) {
+        validationMessages.push(
+          `Each image must be ${formatBytes(MAX_CLIENT_IMAGE_BYTES)} or smaller.`
+        );
+        continue;
+      }
+
+      if (nextImageCount >= MAX_IMAGES) {
+        validationMessages.push(`You can attach up to ${MAX_IMAGES} images.`);
+        continue;
+      }
+
+      const fileBase64Chars = getEstimatedBase64Chars(file);
+      if (nextBase64Chars + fileBase64Chars > MAX_TOTAL_IMAGE_BASE64_CHARS) {
+        validationMessages.push(
+          `Total image size must be ${formatBytes(
+            MAX_CLIENT_TOTAL_IMAGE_BYTES
+          )} or smaller.`
+        );
+        continue;
+      }
+
+      acceptedFiles.push(file);
+      nextImageCount += 1;
+      nextBase64Chars += fileBase64Chars;
+    }
+
+    if (validationMessages.length > 0) {
+      setError(Array.from(new Set(validationMessages)).join(" "));
+    } else {
+      setError("");
+    }
+
+    if (acceptedFiles.length === 0) return;
+
+    const next = await Promise.all(acceptedFiles.map(readImageFile));
+    setImages((current) => {
+      const updated = [
+        ...current,
+        ...next.filter((image): image is ImageAttachment => Boolean(image)),
+      ];
+      imagesRef.current = updated;
+      return updated;
+    });
   }
 
   function removeImage(index: number) {

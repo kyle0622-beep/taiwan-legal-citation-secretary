@@ -8,7 +8,7 @@ function getMaxOutputTokens(): number {
 }
 
 export function createAnthropicProvider(apiKey: string): CitationProvider {
-  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
+  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
 
   if (!apiKey.trim()) {
     throw new Error("Anthropic API key is required.");

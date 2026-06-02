@@ -14,6 +14,8 @@ export const runtime = "nodejs";
 
 const GENERIC_GENERATION_ERROR = "Citation generation failed.";
 const REQUEST_TOO_LARGE_ERROR = "Request too large.";
+const API_TOKEN_REQUIRED_ERROR =
+  "Unauthorized. CITATION_API_TOKEN is for server-to-server API clients; leave it unset for browser UI deployments or protect the app with platform authentication.";
 const DEFAULT_RATE_LIMIT_MAX = 10;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
 const MAX_RATE_LIMIT_BUCKETS = 1_000;
@@ -62,7 +64,7 @@ function hasValidApiToken(request: Request, expectedToken: string): boolean {
 function getApiTokenResponse(request: Request): NextResponse | null {
   const expectedToken = process.env.CITATION_API_TOKEN?.trim();
   if (!expectedToken || hasValidApiToken(request, expectedToken)) return null;
-  return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  return NextResponse.json({ error: API_TOKEN_REQUIRED_ERROR }, { status: 401 });
 }
 
 function getRequestTooLargeResponse(): NextResponse {

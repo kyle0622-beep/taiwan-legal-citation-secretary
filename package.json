@@ -30,7 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:secrets": "node scripts/check-no-client-secrets.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run test && npm run check:secrets"
+    "ci": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:secrets"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

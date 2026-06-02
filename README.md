@@ -37,10 +37,10 @@ browser storage.
 | --- | --- | --- |
 | `LLM_PROVIDER` | `openai` | Default provider when a request omits provider. Browser users can still choose `openai` or `anthropic`. |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | OpenAI Responses API model |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Anthropic Messages API model |
+| `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Anthropic Messages API model |
 | `ENABLE_WEB_SEARCH` | `false` | Enables hosted web search for detected URLs |
 | `MAX_OUTPUT_TOKENS` | `1500` | Output budget for provider calls |
-| `CITATION_API_TOKEN` | empty | Optional bearer token for direct API callers. Use platform/app authentication for public browser deployments. |
+| `CITATION_API_TOKEN` | empty | Optional bearer token for direct API callers. Leave empty for browser UI deployments; use platform/app authentication for public browser deployments. |
 | `CITATION_RATE_LIMIT_MAX` | `10` | Requests allowed per client key in each in-memory rate-limit window. Set `0` to disable. |
 | `CITATION_RATE_LIMIT_WINDOW_MS` | `600000` | In-memory rate-limit window length. |
 
@@ -57,9 +57,11 @@ for a public deployment.
 
 Before exposing this app beyond your own machine, still add platform-level abuse
 controls. The API route includes a per-instance rate limiter and an optional
-`CITATION_API_TOKEN` for direct machine clients, but public demos should also use
-deployment-layer protection such as Vercel/Cloudflare limits, body size caps,
-retention controls, and access control.
+`CITATION_API_TOKEN` for direct machine clients. Do not set
+`CITATION_API_TOKEN` for normal browser UI deployments because the built-in UI
+does not send that server-side token, and do not expose it in frontend code.
+Public demos should use deployment-layer protection such as Vercel/Cloudflare
+limits, body size caps, retention controls, and access control.
 
 Do not submit API keys other than your own provider key for the current request,
 passwords, national ID numbers, phone numbers, addresses, unpublished thesis
@@ -83,11 +85,12 @@ The citation rules live in [`citation-rules/tw-law-thesis.md`](citation-rules/tw
 npm run lint
 npm run typecheck
 npm run test
+npm run build
 npm run check:secrets
 npm run ci
 ```
 
-The API route limits request size, text length, number of image attachments, image base64 size, and supported image media types. Images are accepted as PNG, JPEG, or WEBP. CI runs the local secret check and a full Gitleaks scan on pull requests and pushes to `main`.
+The API route limits request size, text length, number of image attachments, image base64 size, and supported image media types. Images are accepted as PNG, JPEG, or WEBP. CI runs linting, type checks, tests, the production build, the local secret check, and a full Gitleaks scan on pull requests and pushes to `main`.
 
 ## OSS maintenance use case
 

@@ -56,6 +56,25 @@ describe("/api/citations", () => {
     });
   });
 
+  it("explains that CITATION_API_TOKEN is not for browser UI requests", async () => {
+    process.env.CITATION_RATE_LIMIT_MAX = "0";
+    process.env.CITATION_API_TOKEN = "test-token";
+
+    const response = await POST(
+      makeRequest({
+        provider: "openai",
+        providerApiKey: "sk-user-test",
+        text: "p.234",
+        images: [],
+      })
+    );
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: expect.stringContaining("CITATION_API_TOKEN"),
+    });
+  });
+
   it("rate limits repeated requests from the same client key", async () => {
     process.env.CITATION_RATE_LIMIT_MAX = "1";
     process.env.CITATION_RATE_LIMIT_WINDOW_MS = "600000";

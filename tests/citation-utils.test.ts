@@ -10,8 +10,15 @@ import { validateCitationRequest } from "../src/lib/citation/validation";
 describe("citation utilities", () => {
   it("formats the default visited date strings", () => {
     expect(getTodayParts(new Date("2026-06-01T08:00:00+08:00"))).toEqual({
-      zh: "2026年6月1日",
+      zh: "2026\u5e746\u67081\u65e5",
       en: "06/01/2026",
+    });
+  });
+
+  it("uses Taiwan time for visited dates", () => {
+    expect(getTodayParts(new Date("2026-06-01T16:30:00Z"))).toEqual({
+      zh: "2026\u5e746\u67082\u65e5",
+      en: "06/02/2026",
     });
   });
 
@@ -25,6 +32,19 @@ describe("citation utilities", () => {
     expect(
       detectPageHints("p2-5, pp.2-5, 頁2至5, 頁碼：22, 56-58")
     ).toEqual(["p2-5", "pp.2-5", "頁2至5", "頁碼：22", "56-58"]);
+  });
+
+  it("detects single-page citation hints", () => {
+    expect(
+      detectPageHints(
+        "single pages: p.234, pp.235, \u7b2c234\u9801, \u9801\u78bc\uff1a236"
+      )
+    ).toEqual([
+      "p.234",
+      "pp.235",
+      "\u7b2c234\u9801",
+      "\u9801\u78bc\uff1a236",
+    ]);
   });
 
   it("builds a prompt that preserves missing-field constraints", () => {
