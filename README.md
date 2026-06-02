@@ -26,42 +26,48 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-Set at least one provider key:
-
-```bash
-OPENAI_API_KEY=...
-LLM_PROVIDER=openai
-```
-
-OpenAI is the default provider. Anthropic can be used by setting:
-
-```bash
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=...
-```
+Users provide their own OpenAI or Anthropic API key in the browser UI for each
+request. The app sends that key to the server-side API route only for the
+current request and does not store it in the repository, environment file, or
+browser storage.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LLM_PROVIDER` | `openai` | `openai` or `anthropic` |
-| `OPENAI_API_KEY` | empty | Required for OpenAI provider |
+| `LLM_PROVIDER` | `openai` | Default provider when a request omits provider. Browser users can still choose `openai` or `anthropic`. |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | OpenAI Responses API model |
-| `ANTHROPIC_API_KEY` | empty | Required for Anthropic provider |
 | `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Anthropic Messages API model |
 | `ENABLE_WEB_SEARCH` | `false` | Enables hosted web search for detected URLs |
 | `MAX_OUTPUT_TOKENS` | `1500` | Output budget for provider calls |
 | `CITATION_API_TOKEN` | empty | Optional bearer token for direct API callers. Use platform/app authentication for public browser deployments. |
-| `CITATION_RATE_LIMIT_MAX` | `60` | Requests allowed per client key in each in-memory rate-limit window. Set `0` to disable. |
-| `CITATION_RATE_LIMIT_WINDOW_MS` | `60000` | In-memory rate-limit window length. |
+| `CITATION_RATE_LIMIT_MAX` | `10` | Requests allowed per client key in each in-memory rate-limit window. Set `0` to disable. |
+| `CITATION_RATE_LIMIT_WINDOW_MS` | `600000` | In-memory rate-limit window length. |
 
-API keys are used only in the server-side API route. They are not exposed to the browser bundle.
+Provider API keys are supplied by the user at request time. They are used only
+inside the server-side API route and are never exposed through a `NEXT_PUBLIC_`
+environment variable or browser bundle.
 
 ## Public deployment safety
 
-Before exposing this app beyond your own machine, put authentication in front of the browser UI and keep provider API keys server-side only. The API route includes a per-instance rate limiter and an optional `CITATION_API_TOKEN` for direct machine clients, but public demos should still use deployment-layer protection such as Vercel/Cloudflare limits, body size caps, retention controls, and access control.
+This app uses a bring-your-own-key model. Public browser users must enter their
+own OpenAI or Anthropic API key, so the maintainer's provider quota is not used
+by normal citation requests. Do not configure maintainer-owned provider API keys
+for a public deployment.
 
-Do not submit unpublished thesis drafts, client or party information, case files, national ID numbers, or confidential legal documents. User text and image attachments are sent to the server and then forwarded to the configured LLM provider. Uploaded file names are normalized before provider prompts are built.
+Before exposing this app beyond your own machine, still add platform-level abuse
+controls. The API route includes a per-instance rate limiter and an optional
+`CITATION_API_TOKEN` for direct machine clients, but public demos should also use
+deployment-layer protection such as Vercel/Cloudflare limits, body size caps,
+retention controls, and access control.
+
+Do not submit API keys other than your own provider key for the current request,
+passwords, national ID numbers, phone numbers, addresses, unpublished thesis
+drafts, client or party information, case files, confidential legal documents,
+or internal company documents. User text, image attachments, and the user-entered
+provider key are sent to the server-side API route. User text and image
+attachments may then be forwarded to OpenAI or Anthropic. Uploaded file names are
+normalized before provider prompts are built.
 
 ## Citation rules
 

@@ -7,12 +7,11 @@ function getMaxOutputTokens(): number {
   return Number.isFinite(value) && value > 0 ? value : 1500;
 }
 
-export function createAnthropicProvider(): CitationProvider {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+export function createAnthropicProvider(apiKey: string): CitationProvider {
   const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
 
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic.");
+  if (!apiKey.trim()) {
+    throw new Error("Anthropic API key is required.");
   }
 
   return {
@@ -43,7 +42,7 @@ export function createAnthropicProvider(): CitationProvider {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-api-key": apiKey,
+          "x-api-key": apiKey.trim(),
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({

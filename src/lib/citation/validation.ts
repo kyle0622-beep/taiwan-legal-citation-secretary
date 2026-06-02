@@ -18,7 +18,7 @@ const MEDIA_TYPE_EXTENSIONS = new Map([
 
 export type ValidationResult =
   | { ok: true; value: CitationRequestInput }
-  | { ok: false; message: string };
+  | { ok: false; message: string; status?: number };
 
 function getBase64DecodedBytes(base64: string): number {
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
@@ -46,12 +46,13 @@ export function validateCitationRequest(body: unknown): ValidationResult {
   if (text.length > MAX_TEXT_CHARS) {
     return {
       ok: false,
-      message: `文字長度不可超過 ${MAX_TEXT_CHARS} 字元。`,
+      message: "Request too large.",
+      status: 413,
     };
   }
 
   if (images.length > MAX_IMAGES) {
-    return { ok: false, message: `圖片最多 ${MAX_IMAGES} 張。` };
+    return { ok: false, message: "Request too large.", status: 413 };
   }
 
   let totalImageChars = 0;
@@ -84,14 +85,16 @@ export function validateCitationRequest(body: unknown): ValidationResult {
     if (base64.length > MAX_IMAGE_BASE64_CHARS) {
       return {
         ok: false,
-        message: "單張圖片過大，請裁切或壓縮後再上傳。",
+        message: "Request too large.",
+        status: 413,
       };
     }
 
     if (getBase64DecodedBytes(base64) > MAX_IMAGE_BYTES) {
       return {
         ok: false,
-        message: "單張圖片過大，請裁切或壓縮後再上傳。",
+        message: "Request too large.",
+        status: 413,
       };
     }
 
@@ -106,7 +109,8 @@ export function validateCitationRequest(body: unknown): ValidationResult {
   if (totalImageChars > MAX_TOTAL_IMAGE_BASE64_CHARS) {
     return {
       ok: false,
-      message: "圖片總量過大，請減少圖片數量或壓縮後再上傳。",
+      message: "Request too large.",
+      status: 413,
     };
   }
 

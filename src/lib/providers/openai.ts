@@ -6,15 +6,14 @@ function getMaxOutputTokens(): number {
   return Number.isFinite(value) && value > 0 ? value : 1500;
 }
 
-export function createOpenAIProvider(): CitationProvider {
-  const apiKey = process.env.OPENAI_API_KEY;
+export function createOpenAIProvider(apiKey: string): CitationProvider {
   const model = process.env.OPENAI_MODEL || "gpt-5.4-mini";
 
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is required when LLM_PROVIDER=openai.");
+  if (!apiKey.trim()) {
+    throw new Error("OpenAI API key is required.");
   }
 
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey: apiKey.trim() });
 
   return {
     name: "openai",

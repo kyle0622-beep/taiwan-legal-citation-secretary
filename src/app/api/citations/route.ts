@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getTodayParts } from "@/lib/citation/date";
 import { buildUserPrompt } from "@/lib/citation/prompt";
@@ -7,13 +8,16 @@ import {
   validateCitationRequest,
 } from "@/lib/citation/validation";
 import { createCitationProvider } from "@/lib/providers";
+import type { CitationProviderName } from "@/lib/providers/types";
 
 export const runtime = "nodejs";
 
 const GENERIC_GENERATION_ERROR = "Citation generation failed.";
-const DEFAULT_RATE_LIMIT_MAX = 60;
-const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+const REQUEST_TOO_LARGE_ERROR = "Request too large.";
+const DEFAULT_RATE_LIMIT_MAX = 10;
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
 const MAX_RATE_LIMIT_BUCKETS = 1_000;
+const MAX_PROVIDER_API_KEY_CHARS = 512;
 
 type JsonBodyResult =
   | { ok: true; value: unknown }
@@ -24,6 +28,10 @@ type RateLimitBucket = {
   resetAt: number;
 };
 
+type ProviderCredentials =
+  | { ok: true; providerName: CitationProviderName; providerApiKey: string }
+  | { ok: false; response: NextResponse };
+
 const rateLimitBuckets = new Map<string, RateLimitBucket>();
 
 function getEnvInt(name: string, fallback: number): number {
@@ -31,21 +39,37 @@ function getEnvInt(name: string, fallback: number): number {
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
-function getUnauthorizedResponse(request: Request): NextResponse | null {
-  const expectedToken = process.env.CITATION_API_TOKEN?.trim();
-  if (!expectedToken) return null;
+function isSafeEqual(actual: string, expected: string): boolean {
+  const actualBuffer = Buffer.from(actual);
+  const expectedBuffer = Buffer.from(expected);
+  if (actualBuffer.length !== expectedBuffer.length) return false;
+  return timingSafeEqual(actualBuffer, expectedBuffer);
+}
 
+function hasValidApiToken(request: Request, expectedToken: string): boolean {
   const authorization = request.headers.get("authorization") ?? "";
   const bearerToken = authorization.startsWith("Bearer ")
     ? authorization.slice("Bearer ".length).trim()
     : "";
   const headerToken = request.headers.get("x-citation-api-token")?.trim();
 
-  if (bearerToken === expectedToken || headerToken === expectedToken) {
-    return null;
-  }
+  return Boolean(
+    (bearerToken && isSafeEqual(bearerToken, expectedToken)) ||
+      (headerToken && isSafeEqual(headerToken, expectedToken))
+  );
+}
 
+function getApiTokenResponse(request: Request): NextResponse | null {
+  const expectedToken = process.env.CITATION_API_TOKEN?.trim();
+  if (!expectedToken || hasValidApiToken(request, expectedToken)) return null;
   return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+}
+
+function getRequestTooLargeResponse(): NextResponse {
+  return NextResponse.json(
+    { error: REQUEST_TOO_LARGE_ERROR },
+    { status: 413 }
+  );
 }
 
 function getClientKey(request: Request): string {
@@ -125,13 +149,7 @@ async function readLimitedJsonBody(request: Request): Promise<JsonBodyResult> {
     }
 
     if (contentLength > MAX_REQUEST_BYTES) {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: "Request body is too large." },
-          { status: 413 }
-        ),
-      };
+      return { ok: false, response: getRequestTooLargeResponse() };
     }
   }
 
@@ -157,13 +175,7 @@ async function readLimitedJsonBody(request: Request): Promise<JsonBodyResult> {
     totalBytes += value.byteLength;
     if (totalBytes > MAX_REQUEST_BYTES) {
       await reader.cancel();
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: "Request body is too large." },
-          { status: 413 }
-        ),
-      };
+      return { ok: false, response: getRequestTooLargeResponse() };
     }
 
     chunks.push(value);
@@ -192,9 +204,87 @@ async function readLimitedJsonBody(request: Request): Promise<JsonBodyResult> {
   }
 }
 
+function getProviderCredentials(body: unknown): ProviderCredentials {
+  if (!body || typeof body !== "object") {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Provider API key is required." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const candidate = body as Record<string, unknown>;
+  const providerApiKey =
+    typeof candidate.providerApiKey === "string"
+      ? candidate.providerApiKey.trim()
+      : "";
+  const provider =
+    typeof candidate.provider === "string"
+      ? candidate.provider.trim().toLowerCase()
+      : (process.env.LLM_PROVIDER || "openai").toLowerCase();
+
+  if (!providerApiKey) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Provider API key is required." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  if (providerApiKey.length > MAX_PROVIDER_API_KEY_CHARS) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Provider API key is invalid." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (provider !== "openai" && provider !== "anthropic") {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Unsupported provider." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    providerName: provider,
+    providerApiKey,
+  };
+}
+
+function redactSecret(value: string | undefined, secret: string): string | undefined {
+  if (!value) return value;
+  return value.split(secret).join("[redacted]");
+}
+
+function getLoggableError(error: unknown, providerApiKey: string) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: redactSecret(error.message, providerApiKey),
+      stack: redactSecret(error.stack, providerApiKey),
+    };
+  }
+
+  return {
+    name: "UnknownError",
+    message: redactSecret(String(error), providerApiKey),
+  };
+}
+
 export async function POST(request: Request) {
-  const unauthorizedResponse = getUnauthorizedResponse(request);
-  if (unauthorizedResponse) return unauthorizedResponse;
+  const apiTokenResponse = getApiTokenResponse(request);
+  if (apiTokenResponse) return apiTokenResponse;
 
   const rateLimitResponse = getRateLimitResponse(request);
   if (rateLimitResponse) return rateLimitResponse;
@@ -202,9 +292,15 @@ export async function POST(request: Request) {
   const body = await readLimitedJsonBody(request);
   if (!body.ok) return body.response;
 
+  const credentials = getProviderCredentials(body.value);
+  if (!credentials.ok) return credentials.response;
+
   const validation = validateCitationRequest(body.value);
   if (!validation.ok) {
-    return NextResponse.json({ error: validation.message }, { status: 400 });
+    return NextResponse.json(
+      { error: validation.message },
+      { status: validation.status ?? 400 }
+    );
   }
 
   try {
@@ -212,7 +308,10 @@ export async function POST(request: Request) {
     const ruleTemplate = await loadCitationRules();
     const systemPrompt = renderCitationRules(ruleTemplate, today);
     const prompt = buildUserPrompt(validation.value);
-    const provider = createCitationProvider();
+    const provider = createCitationProvider({
+      apiKey: credentials.providerApiKey,
+      provider: credentials.providerName,
+    });
     const enableWebSearch = process.env.ENABLE_WEB_SEARCH === "true";
 
     const output = await provider.generateCitation({
@@ -231,7 +330,10 @@ export async function POST(request: Request) {
       webSearchEnabled: enableWebSearch && prompt.urls.length > 0,
     });
   } catch (error) {
-    console.error("Citation generation failed", error);
+    console.error(
+      "Citation generation failed",
+      getLoggableError(error, credentials.providerApiKey)
+    );
     return NextResponse.json(
       { error: GENERIC_GENERATION_ERROR },
       { status: 502 }

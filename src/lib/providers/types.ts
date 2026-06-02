@@ -1,5 +1,7 @@
 import type { CitationImageInput } from "@/lib/citation/types";
 
+export type CitationProviderName = "openai" | "anthropic";
+
 export type GenerateCitationParams = {
   systemPrompt: string;
   userPrompt: string;
@@ -9,7 +11,7 @@ export type GenerateCitationParams = {
 };
 
 export type CitationProvider = {
-  name: "openai" | "anthropic";
+  name: CitationProviderName;
   model: string;
   generateCitation(params: GenerateCitationParams): Promise<string>;
 };

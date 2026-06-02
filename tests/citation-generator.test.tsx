@@ -11,7 +11,7 @@ describe("CitationGenerator", () => {
 
   it("submits text to the API and renders the output", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       Response.json({
         output:
           "【註解類型】\n中文書籍\n\n【註解】\n吳庚，行政法之理論與實用，頁234-236，自版，2005年修訂9版。\n\n【參考資料資訊】\n- 作者：吳庚\n\n【缺漏欄位】\n無",
@@ -22,6 +22,7 @@ describe("CitationGenerator", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CitationGenerator />);
+    await user.type(screen.getByLabelText("Provider API key"), "sk-user-test");
     await user.type(screen.getByLabelText("書目資訊輸入"), "吳庚 p234-236");
     await user.click(screen.getByRole("button", { name: "產生引註" }));
 
@@ -31,6 +32,15 @@ describe("CitationGenerator", () => {
         expect.objectContaining({ method: "POST" })
       );
     });
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    if (!init) throw new Error("fetch init missing");
+    const body = JSON.parse(String(init.body)) as {
+      provider: string;
+      providerApiKey: string;
+    };
+    expect(body.provider).toBe("openai");
+    expect(body.providerApiKey).toBe("sk-user-test");
     expect(await screen.findByText(/吳庚，行政法之理論與實用/)).toBeVisible();
   });
 
@@ -52,6 +62,7 @@ describe("CitationGenerator", () => {
     );
 
     render(<CitationGenerator />);
+    await user.type(screen.getByLabelText("Provider API key"), "sk-user-test");
     await user.type(screen.getByLabelText("書目資訊輸入"), "https://example.com");
     expect(screen.getByText("偵測到 1 個網址")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "產生引註" }));
@@ -75,6 +86,7 @@ describe("CitationGenerator", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CitationGenerator />);
+    await user.type(screen.getByLabelText("Provider API key"), "sk-user-test");
 
     const input = document.querySelector(
       'input[type="file"]'
@@ -92,9 +104,11 @@ describe("CitationGenerator", () => {
     const init = fetchMock.mock.calls[0]?.[1];
     if (!init) throw new Error("fetch init missing");
     const body = JSON.parse(String(init.body)) as {
+      providerApiKey: string;
       images: Array<{ name: string }>;
     };
 
+    expect(body.providerApiKey).toBe("sk-user-test");
     expect(body.images[0]?.name).toBe("attachment-1.png");
     expect(JSON.stringify(body)).not.toContain("client-case-file.png");
   });

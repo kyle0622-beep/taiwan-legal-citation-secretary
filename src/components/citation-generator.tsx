@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   Copy,
   Image as ImageIcon,
+  KeyRound,
   Link,
   Loader2,
   RefreshCcw,
@@ -30,6 +31,11 @@ type CitationResponse = {
   webSearchEnabled?: boolean;
 };
 
+type ProviderName = "openai" | "anthropic";
+
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_CLIENT_IMAGE_BYTES = 1_125_000;
+
 function getAttachmentExtension(mediaType: string): string {
   if (mediaType === "image/png") return "png";
   if (mediaType === "image/webp") return "webp";
@@ -41,7 +47,7 @@ function getSafeAttachmentName(index: number, mediaType: string): string {
 }
 
 function readImageFile(file: File): Promise<ImageAttachment | null> {
-  if (!file.type.startsWith("image/")) {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type) || file.size > MAX_CLIENT_IMAGE_BYTES) {
     return Promise.resolve(null);
   }
 
@@ -64,6 +70,8 @@ function readImageFile(file: File): Promise<ImageAttachment | null> {
 
 export default function CitationGenerator() {
   const [composer, setComposer] = useState("");
+  const [provider, setProvider] = useState<ProviderName>("openai");
+  const [providerApiKey, setProviderApiKey] = useState("");
   const [images, setImages] = useState<ImageAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -93,6 +101,7 @@ export default function CitationGenerator() {
     setError("");
     setCopied(false);
     setMeta("");
+    setProviderApiKey("");
   }
 
   async function generate() {
@@ -107,6 +116,8 @@ export default function CitationGenerator() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          provider,
+          providerApiKey: providerApiKey.trim(),
           text: composer,
           images: images.map(({ base64, mediaType }, index) => ({
             base64,
@@ -186,7 +197,7 @@ export default function CitationGenerator() {
               Taiwan Legal Citation Secretary for law thesis footnotes.
             </p>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-oxblood">
-              請勿輸入未公開論文草稿、當事人資料、個案卷證、身分證字號或機密法律文件；內容與圖片會送至伺服器及設定的 LLM provider。
+              請使用自己的 OpenAI 或 Anthropic API key；內容與圖片會經由伺服器轉送給選擇的 LLM provider，請勿輸入機密資料。
             </p>
           </header>
 
@@ -258,8 +269,40 @@ https://www.judicial.gov.tw/constitutionalcourt/p03_01.asp?id=99 頁2-5`}
               value={composer}
             />
 
-            <div className="flex flex-col gap-3 border-t border-ink/10 p-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap items-center gap-3 text-sm text-stone-700">
+            <div className="flex flex-col gap-3 border-t border-ink/10 p-4">
+              <div className="grid gap-3 text-sm text-stone-700 md:grid-cols-[minmax(140px,180px)_minmax(220px,1fr)]">
+                <label className="flex min-h-11 items-center gap-2 rounded border border-ink/20 px-3 transition focus-within:border-oxblood">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    Provider
+                  </span>
+                  <select
+                    aria-label="LLM provider"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+                    onChange={(event) =>
+                      setProvider(event.target.value as ProviderName)
+                    }
+                    value={provider}
+                  >
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                  </select>
+                </label>
+                <label className="flex min-h-11 items-center gap-2 rounded border border-ink/20 px-3 transition focus-within:border-oxblood">
+                  <KeyRound aria-hidden="true" size={16} />
+                  <input
+                    aria-label="Provider API key"
+                    autoComplete="off"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-stone-500"
+                    onChange={(event) => setProviderApiKey(event.target.value)}
+                    placeholder="Your provider API key"
+                    type="password"
+                    value={providerApiKey}
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-wrap items-center gap-3 text-sm text-stone-700">
                 <button
                   className="inline-flex items-center gap-2 rounded border border-ink/20 px-3 py-2 transition hover:border-oxblood hover:text-oxblood"
                   onClick={() => fileRef.current?.click()}
@@ -294,9 +337,9 @@ https://www.judicial.gov.tw/constitutionalcourt/p03_01.asp?id=99 頁2-5`}
                     {images.length} 張圖片
                   </span>
                 )}
-              </div>
+                </div>
 
-              <div className="flex gap-2">
+                <div className="flex gap-2">
                 <button
                   className="inline-flex min-h-11 items-center justify-center rounded border border-ink/20 px-4 text-sm font-semibold tracking-wide transition hover:border-ink"
                   disabled={loading}
@@ -308,7 +351,7 @@ https://www.judicial.gov.tw/constitutionalcourt/p03_01.asp?id=99 頁2-5`}
                 </button>
                 <button
                   className="inline-flex min-h-11 min-w-36 items-center justify-center rounded bg-ink px-5 text-sm font-semibold tracking-wide text-paper transition hover:bg-oxblood disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={loading}
+                  disabled={loading || providerApiKey.trim().length === 0}
                   onClick={generate}
                   type="button"
                 >
@@ -323,6 +366,7 @@ https://www.judicial.gov.tw/constitutionalcourt/p03_01.asp?id=99 頁2-5`}
                   )}
                   產生引註
                 </button>
+                </div>
               </div>
             </div>
           </section>

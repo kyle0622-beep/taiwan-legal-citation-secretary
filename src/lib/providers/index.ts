@@ -1,17 +1,21 @@
 import { createAnthropicProvider } from "./anthropic";
 import { createOpenAIProvider } from "./openai";
-import type { CitationProvider } from "./types";
+import type { CitationProvider, CitationProviderName } from "./types";
 
-export function createCitationProvider(): CitationProvider {
-  const provider = (process.env.LLM_PROVIDER || "openai").toLowerCase();
-
+export function createCitationProvider({
+  apiKey,
+  provider,
+}: {
+  apiKey: string;
+  provider: CitationProviderName;
+}): CitationProvider {
   if (provider === "anthropic") {
-    return createAnthropicProvider();
+    return createAnthropicProvider(apiKey);
   }
 
   if (provider !== "openai") {
-    throw new Error(`Unsupported LLM_PROVIDER: ${provider}`);
+    throw new Error(`Unsupported LLM provider: ${provider}`);
   }
 
-  return createOpenAIProvider();
+  return createOpenAIProvider(apiKey);
 }
